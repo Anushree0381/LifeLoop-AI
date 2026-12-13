@@ -9,11 +9,10 @@ st.set_page_config(
     layout="wide"
 )
 
-# Database connection
+# Database
 def get_connection():
     return sqlite3.connect("lifeloop.db")
 
-# Create tasks table
 def create_table():
     conn = get_connection()
     conn.execute("""
@@ -32,13 +31,13 @@ def create_table():
 create_table()
 
 st.title("📋 Smart Task Manager")
-st.write("Organise your tasks, track progress, and stay productive.")
+st.write("Organise your tasks and stay productive.")
 
-# Add a new task
+# Add task
 st.subheader("➕ Add a New Task")
 
 with st.form("add_task_form"):
-    title = st.text_input("Task name", placeholder="e.g. Complete DSA assignment")
+    title = st.text_input("Task name")
 
     col1, col2 = st.columns(2)
 
@@ -61,12 +60,11 @@ with st.form("add_task_form"):
     if submitted:
         if title.strip():
             conn = get_connection()
-            conn.execute(
-                """INSERT INTO tasks
+            conn.execute("""
+                INSERT INTO tasks
                 (title, category, priority, deadline)
-                VALUES (?, ?, ?, ?)""",
-                (title.strip(), category, priority, str(deadline))
-            )
+                VALUES (?, ?, ?, ?)
+            """, (title.strip(), category, priority, str(deadline)))
             conn.commit()
             conn.close()
             st.success("Task added successfully!")
@@ -76,31 +74,107 @@ with st.form("add_task_form"):
 
 st.divider()
 
-# Display tasks
-st.subheader("📝 Your Tasks")
-
+# Load tasks
 conn = get_connection()
 tasks = conn.execute(
     "SELECT * FROM tasks ORDER BY id DESC"
 ).fetchall()
 conn.close()
 
-if not tasks:
-    st.info("No tasks yet. Add your first task above!")
+# Dashboard metrics
+total = len(tasks)
+completed = sum(task[5] for task in tasks)
+pending = total - completed
+
+overdue = sum(
+    1 for task in tasks
+    if not task[5] and task[4] and date.fromisoformat(task[4]) < date.today()
+)
+
+st.subheader("📊 Task Overview")
+
+c1, c2, c3, c4 = st.columns(4)
+c1.metric("Total Tasks", total)
+c2.metric("Completed", completed)
+c3.metric("Pending", pending)
+c4.metric("Overdue", overdue)
+
+if total:
+    st.progress(completed / total)
+
+st.divider()
+
+# Search and filters
+st.subheader("🔍 Find Your Tasks")
+
+search = st.text_input("Search by task name", placeholder="Type a task name...")
+
+f1, f2, f3 = st.columns(3)
+
+with f1:
+    category_filter = st.selectbox(
+        "Category",
+        ["All", "College", "Personal", "Project", "Coding", "Other"]
+    )
+
+with f2:
+    priority_filter = st.selectbox(
+        "Priority",
+        ["All", "High", "Medium", "Low"]
+    )
+
+with f3:
+    status_filter = st.selectbox(
+        "Status",
+        ["All", "Pending", "Completed", "Overdue"]
+    )
+
+# Filter tasks
+filtered_tasks = []
+
+for task in tasks:
+    task_id, title, category, priority, deadline, is_completed = task
+
+    is_overdue = (
+        not is_completed
+        and deadline
+        and date.fromisoformat(deadline) < date.today()
+    )
+
+    if search.lower() not in title.lower():
+        continue
+
+    if category_filter != "All" and category != category_filter:
+        continue
+
+    if priority_filter != "All" and priority != priority_filter:
+        continue
+
+    if status_filter == "Pending" and is_completed:
+        continue
+
+    if status_filter == "Completed" and not is_completed:
+        continue
+
+    if status_filter == "Overdue" and not is_overdue:
+        continue
+
+    filtered_tasks.append(task)
+
+st.divider()
+st.subheader("📝 Your Tasks")
+
+if not filtered_tasks:
+    st.info("No matching tasks found.")
 else:
-    total = len(tasks)
-    completed = sum(task[5] for task in tasks)
-    pending = total - completed
-
-    col1, col2, col3 = st.columns(3)
-    col1.metric("Total Tasks", total)
-    col2.metric("Completed", completed)
-    col3.metric("Pending", pending)
-
-    st.progress(completed / total if total else 0)
-
-    for task in tasks:
+    for task in filtered_tasks:
         task_id, title, category, priority, deadline, is_completed = task
+
+        is_overdue = (
+            not is_completed
+            and deadline
+            and date.fromisoformat(deadline) < date.today()
+        )
 
         with st.container(border=True):
             col1, col2 = st.columns([4, 1])
@@ -112,9 +186,11 @@ else:
                 )
 
                 if is_completed:
-                    st.success("Completed")
+                    st.success("✅ Completed")
+                elif is_overdue:
+                    st.error("⏰ Overdue")
                 else:
-                    st.warning("Pending")
+                    st.warning("🕒 Pending")
 
             with col2:
                 if not is_completed:
