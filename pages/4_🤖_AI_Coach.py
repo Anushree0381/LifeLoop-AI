@@ -1,6 +1,7 @@
 
 import streamlit as st
 import sqlite3
+from pathlib import Path
 from datetime import date, timedelta
 
 st.set_page_config(
@@ -14,7 +15,7 @@ st.write("Your personal assistant for smarter planning and productivity.")
 
 # Connect to database
 def get_tasks():
-    conn = sqlite3.connect("lifeloop.db")
+    conn = sqlite3.connect(Path(__file__).resolve().parents[1] / "lifeloop.db")
     tasks = conn.execute("""
         SELECT id, title, category, priority, deadline, completed
         FROM tasks

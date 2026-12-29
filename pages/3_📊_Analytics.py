@@ -1,6 +1,7 @@
 
 import streamlit as st
 import sqlite3
+from pathlib import Path
 import pandas as pd
 from datetime import date, timedelta
 
@@ -14,7 +15,7 @@ st.title("📊 Productivity Analytics")
 st.write("Understand your productivity and track your progress.")
 
 # Load database
-conn = sqlite3.connect("lifeloop.db")
+conn = sqlite3.connect(Path(__file__).resolve().parents[1] / "lifeloop.db")
 
 df = pd.read_sql_query(
     "SELECT * FROM tasks",

@@ -1,6 +1,7 @@
 
 import streamlit as st
 import sqlite3
+from pathlib import Path
 from datetime import date
 
 st.set_page_config(
@@ -11,7 +12,7 @@ st.set_page_config(
 
 # Database
 def get_connection():
-    return sqlite3.connect("lifeloop.db")
+    return sqlite3.connect(Path(__file__).resolve().parents[1] / "lifeloop.db")
 
 def create_table():
     conn = get_connection()
